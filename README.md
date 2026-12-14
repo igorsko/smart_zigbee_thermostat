@@ -71,6 +71,8 @@ The planned thermostat compares this result with a target temperature and applie
 
 The initial Thermorossi profile is intended for modulation through the manufacturer-supported thermostat input, not frequent on/off cycling. Exact electrical characteristics and failure behavior must be confirmed before any connection. The project never intends to interrupt appliance mains power or bypass its protective controls.
 
+See the [compatibility matrix](docs/compatibility.md) for the latest recorded validation status.
+
 ## Hardware and getting started
 
 The first bench experiment needs only an ESP32-C6 development board, a USB data cable, an existing Zigbee network and at least two commercial temperature sensors. **Do not connect a relay or heating appliance during this milestone.**
