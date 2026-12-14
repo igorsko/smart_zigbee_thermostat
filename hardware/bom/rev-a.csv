@@ -1,0 +1,14 @@
+stage,qty,component,selection,status
+A0,1,MCU development board,ESP32-C6-DevKitC-1 v1.2 integrated antenna,selected
+A0,1,USB data cable,USB-C compatible with host,selected
+A0,2,Zigbee temperature sensors,existing devices,models pending
+A1,1,USB power supply,certified external 5 V 2 A target,proposed
+A1,1,Signal relay,5 V SPDT monostable low-level contact rating,selection pending input verification
+A1,1,Relay driver,MOSFET logic-level with pulldown and flyback suppression,proposed
+A1,1,Hardware enable,default disabled,design pending
+A1,1,Terminal block,isolated two-pole output COM/NO,rating pending
+A1,1,Prototype board,carrier with separate contact zone,proposed
+A1,1,Enclosure,external insulating enclosure with strain relief,design pending
+Optional,1,Temperature sensor,SHT40 remote module,proposed
+Optional,1,RTC,DS3231 compatible 3.3 V I2C module,proposed
+Optional,1,Display,I2C OLED 3.3 V compatible,proposed
