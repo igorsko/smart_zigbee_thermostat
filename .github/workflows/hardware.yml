@@ -1,0 +1,45 @@
+name: Hardware validation
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  bom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check_hardware.py
+      - run: python3 -m unittest discover -s tests -p test_hardware_bom.py -v
+  kicad:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Discover design files
+        id: design
+        shell: bash
+        run: |
+          if find hardware -type f \( -name '*.kicad_sch' -o -name '*.kicad_pcb' \) -print -quit | grep -q .; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No KiCad design files yet; ERC/DRC not performed."
+          fi
+      - name: Install KiCad
+        if: steps.design.outputs.present == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends kicad kicad-symbols kicad-footprints
+          kicad-cli version
+      - name: Electrical and design rules
+        if: steps.design.outputs.present == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' schematic; do
+            kicad-cli sch erc --exit-code-violations "$schematic"
+          done < <(find hardware -type f -name '*.kicad_sch' -print0)
+          while IFS= read -r -d '' board; do
+            kicad-cli pcb drc --exit-code-violations "$board"
+          done < <(find hardware -type f -name '*.kicad_pcb' -print0)
