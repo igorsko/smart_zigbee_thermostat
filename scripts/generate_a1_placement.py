@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a provisional, unrouted KiCad placement board, never fabrication files.
+"""Generate a provisional, partially routed KiCad board, never fabrication files.
 
 Run with KiCad's system Python (pcbnew), using a KiCad XML schematic netlist.
 Coordinates are deliberately provisional until physical DevKit verification.
@@ -124,8 +124,56 @@ def generate(netlist, output, libraries):
         outline.Append(int(pos.x), int(pos.y))
     board.Add(zone)
 
+    # First routing pass: short, explicit same-net links. Coordinates below
+    # are board-relative millimetres. DRC checks every generated segment.
+    # No connections to the appliance or fabrication approval are implied.
+    footprints = {fp.GetReference(): fp for fp in board.GetFootprints()}
+
+    def connect(a, b, layer, width, bends=()):
+        def pad(key):
+            ref, number = key.split(".")
+            return next(p for p in footprints[ref].Pads() if p.GetNumber() == number)
+        start, end = pad(a), pad(b)
+        if start.GetNetCode() <= 0 or start.GetNetCode() != end.GetNetCode():
+            raise ValueError(f"Refusing cross-net connection {a} -> {b}")
+        vertices = [start.GetPosition(), *(point(*xy) for xy in bends), end.GetPosition()]
+        for first, last in zip(vertices, vertices[1:]):
+            if first == last:
+                continue
+            track = pcb.PCB_TRACK(board)
+            track.SetStart(first)
+            track.SetEnd(last)
+            track.SetWidth(pcb.FromMM(width))
+            track.SetLayer(layer)
+            track.SetNetCode(start.GetNetCode())
+            board.Add(track)
+
+    # Local relay driver, LED and jumper supply.
+    connect("R6.2", "D2.2", pcb.F_Cu, 0.25)
+    connect("R1.2", "Q1.1", pcb.F_Cu, 0.25)
+    connect("R1.2", "R2.1", pcb.F_Cu, 0.25, ((43.0875, 24.825),))
+    connect("R2.2", "Q1.2", pcb.F_Cu, 0.30)
+    connect("JP1.1", "TP1.1", pcb.F_Cu, 0.40)
+    connect("JP1.1", "C1.1", pcb.F_Cu, 0.40,
+            ((46.5, 13), (47.05, 13.55)))
+    connect("JP1.2", "D1.1", pcb.F_Cu, 0.40)
+    connect("K1.5", "K1.6", pcb.B_Cu, 0.40)
+    connect("K1.6", "J4.1", pcb.B_Cu, 0.40, ((68, 42), (70, 46)))
+    connect("K1.10", "J4.2", pcb.B_Cu, 0.40,
+            ((71, 27), (74, 30)))
+    connect("J1.1", "TP2.1", pcb.F_Cu, 0.30, ((38, 6),))
+    connect("J1.15", "J3.15", pcb.B_Cu, 0.40)
+    connect("J2.2", "J3.12", pcb.B_Cu, 0.30)
+    connect("J2.2", "J3.15", pcb.B_Cu, 0.30, ((8.5, 40),))
+    connect("J1.10", "R5.2", pcb.F_Cu, 0.25,
+            ((38, 28.86), (39, 29.86), (39, 41), (41, 43)))
+    connect("R5.2", "SW1.1", pcb.F_Cu, 0.25)
+    connect("J3.10", "R1.1", pcb.F_Cu, 0.25,
+            ((24, 28.86), (29, 23.86), (32, 23.86), (36, 19.86), (40, 19.86)))
+    print("Initial explicit routing pass generated; inspect DRC before further routing")
+
     text = pcb.PCB_TEXT(board)
-    text.SetText("A1 PLACEMENT ONLY - NOT FOR FABRICATION")
+    text.SetText("A1 ROUTING DRAFT - NOT FOR FABRICATION")
     text.SetPosition(point(40, 58))
     text.SetLayer(pcb.F_SilkS)
     text.SetTextSize(pcb.VECTOR2I(pcb.FromMM(0.8), pcb.FromMM(0.8)))
