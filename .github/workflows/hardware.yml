@@ -88,6 +88,17 @@ jobs:
             kicad-cli pcb drc -o "$RUNNER_TEMP/a1-review/a3-placement-drc.txt" "$RUNNER_TEMP/a1-review/a3_carrier.kicad_pcb"
             cat "$RUNNER_TEMP/a1-review/a3-placement-drc.txt"
           fi
+      - name: Generate A4 assembly review
+        if: steps.design.outputs.present == 'true'
+        run: |
+          if [ -f hardware/kicad/a4_carrier.kicad_sch ]; then
+            python3 scripts/check_a1_footprints.py --schematic hardware/kicad/a4_carrier.kicad_sch
+            kicad-cli sch export netlist --format kicadxml -o "$RUNNER_TEMP/a1-review/a4.xml" hardware/kicad/a4_carrier.kicad_sch
+            kicad-cli sch export svg -o "$RUNNER_TEMP/a1-review/" hardware/kicad/a4_carrier.kicad_sch
+            /usr/bin/python3 scripts/generate_a4_placement.py "$RUNNER_TEMP/a1-review/a4.xml" "$RUNNER_TEMP/a1-review/a4_carrier.kicad_pcb"
+            kicad-cli pcb drc --exit-code-violations -o "$RUNNER_TEMP/a1-review/a4-placement-drc.txt" "$RUNNER_TEMP/a1-review/a4_carrier.kicad_pcb"
+            cat "$RUNNER_TEMP/a1-review/a4-placement-drc.txt"
+          fi
       - name: Report preliminary PCB design-rule violations
         if: steps.design.outputs.present == 'true'
         run: |
@@ -125,6 +136,10 @@ jobs:
             hardware/kicad/a2_carrier.kicad_pro
             hardware/kicad/a3_carrier.kicad_sch
             hardware/kicad/a3_carrier.kicad_pro
+            hardware/kicad/a4_carrier.kicad_sch
+            hardware/kicad/a4_carrier.kicad_pro
+            ${{ runner.temp }}/a1-review/a4.xml
+            ${{ runner.temp }}/a1-review/a4-placement-drc.txt
             ${{ runner.temp }}/a1-review/a3.xml
             ${{ runner.temp }}/a1-review/a3-placement-drc.txt
             ${{ runner.temp }}/a1-review/a2.xml
