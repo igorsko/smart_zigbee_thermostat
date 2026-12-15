@@ -24,8 +24,8 @@ def route(board, pcb, origin):
         return round(x/STEP), round(y/STEP)
 
     def rectangle(z, x0, y0, x1, y1, net):
-        for x in range(max(0, floor(x0/STEP)), min(NX, ceil(x1/STEP)+1)):
-            for y in range(max(0, floor(y0/STEP)), min(NY, ceil(y1/STEP)+1)):
+        for x in range(max(0, ceil(x0/STEP)), min(NX, floor(x1/STEP)+1)):
+            for y in range(max(0, ceil(y0/STEP)), min(NY, floor(y1/STEP)+1)):
                 occupied[z][(x,y)].add(net)
 
     for fp in board.GetFootprints():
@@ -113,15 +113,17 @@ def route(board, pcb, origin):
         track(coords(start),coords(prev),prev[2],net)
         track(coords(prev),b[2],prev[2],net)
 
-    # Dry-contact nets first, then short nets, then shared supply/ground.
+    # Reserve access to shared supply pads before routing individual signals.
     def priority(item):
         net,pads=item
         name=board.FindNet(net).GetNetname()
-        return (0 if "DRY" in name else 2 if name in ("GND","VBUS","+3V3") else 1,len(pads),net)
+        return (0 if "DRY" in name else 1 if name in ("GND","VBUS","+3V3") else 2, -len(pads),net)
 
     successes=failures=0
     for net,pads in sorted(groups.items(),key=priority):
         if len(pads)<2:continue
+        # Start from through-hole pads when available, rather than a trapped SMD pad.
+        pads=sorted(pads,key=lambda p:(-len(p[3]),p[0],p[1],p[2]))
         connected=[pads[0]]; remaining=pads[1:]
         while remaining:
             pairs=sorted(((abs(a[2][0]-b[2][0])+abs(a[2][1]-b[2][1]),i,j)
