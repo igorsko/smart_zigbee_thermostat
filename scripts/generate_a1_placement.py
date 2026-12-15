@@ -10,13 +10,13 @@ import xml.etree.ElementTree as ET
 
 # Relative mm, rotation in degrees. Socket pin-one orientation is provisional.
 PLACEMENT = {
-    "J1": (12, 12, 0), "J3": (34.86, 50.10, 180),
+    "J1": (12, 6, 0), "J3": (34.86, 44.10, 180),
     "JP1": (44, 13, 0), "R1": (44, 23, 0),
     "R2": (44, 27, 0), "Q1": (50, 25, 0),
     "D1": (57, 17, 0), "K1": (62, 30, 0),
     "J4": (70, 43, 90), "C1": (42, 18, 0),
-    "C2": (42, 34, 0), "J2": (7, 45, 0),
-    "R3": (18, 54, 0), "R4": (24, 54, 0),
+    "C2": (42, 34, 0), "J2": (7, 46, 0),
+    "R3": (18, 52, 0), "R4": (24, 52, 0),
     "R5": (44, 43, 0), "SW1": (43, 49, 0),
     "R6": (53, 47, 0), "D2": (53, 52, 0),
     "TP1": (45, 7, 0), "TP2": (50, 7, 0),
@@ -89,6 +89,26 @@ def generate(netlist, output, libraries):
         edge.SetLayer(pcb.Edge_Cuts)
         edge.SetWidth(pcb.FromMM(0.05))
         board.Add(edge)
+
+    # Provisional RF reservation, subject to physical antenna orientation review.
+    # This strip is not a verified 15 mm antenna clearance.
+    zone = pcb.ZONE(board)
+    zone.SetIsRuleArea(True)
+    layers = pcb.LSET()
+    layers.AddLayer(pcb.F_Cu)
+    layers.AddLayer(pcb.B_Cu)
+    zone.SetLayerSet(layers)
+    zone.SetDoNotAllowCopperPour(True)
+    zone.SetDoNotAllowTracks(True)
+    zone.SetDoNotAllowVias(True)
+    zone.SetDoNotAllowPads(True)
+    zone.SetDoNotAllowFootprints(True)
+    outline = zone.Outline()
+    outline.NewOutline()
+    for x, y in ((7, 0), (40, 0), (40, 3), (7, 3)):
+        pos = point(x, y)
+        outline.Append(int(pos.x), int(pos.y))
+    board.Add(zone)
 
     text = pcb.PCB_TEXT(board)
     text.SetText("A1 PLACEMENT ONLY - NOT FOR FABRICATION")
