@@ -37,20 +37,22 @@ jobs:
           mkdir -p "$HOME/.config/kicad/10.0"
           cp /usr/share/kicad/template/fp-lib-table "$HOME/.config/kicad/10.0/fp-lib-table"
           cp /usr/share/kicad/template/sym-lib-table "$HOME/.config/kicad/10.0/sym-lib-table"
-      - name: Preview standard symbol migration
+      - name: Verify A1 connectivity against reviewed baseline
         if: steps.design.outputs.present == 'true'
         run: |
-          cp hardware/kicad/a1_carrier.kicad_sch "$RUNNER_TEMP/a1-original.kicad_sch"
-          python3 scripts/migrate_kicad_symbols.py hardware/kicad/a1_carrier.kicad_sch
-          git diff --stat
-          echo 'BEGIN_MIGRATED_SCHEMATIC'
-          base64 -w 120 hardware/kicad/a1_carrier.kicad_sch
-          echo 'END_MIGRATED_SCHEMATIC'
-          sha256sum hardware/kicad/a1_carrier.kicad_sch
-          # Compare connectivity before and after the migration, independently of ERC.
-          kicad-cli sch export netlist --format kicadxml -o "$RUNNER_TEMP/before.xml" "$RUNNER_TEMP/a1-original.kicad_sch"
+          baseline="$RUNNER_TEMP/a1-baseline.kicad_sch"
+          git show cef872597b1a29f6156d108a607881234433acdb:hardware/kicad/a1_carrier.kicad_sch > "$baseline" || {
+            git fetch --no-tags origin cef872597b1a29f6156d108a607881234433acdb
+            git show FETCH_HEAD:hardware/kicad/a1_carrier.kicad_sch > "$baseline"
+          }
+          kicad-cli sch export netlist --format kicadxml -o "$RUNNER_TEMP/before.xml" "$baseline"
           kicad-cli sch export netlist --format kicadxml -o "$RUNNER_TEMP/after.xml" hardware/kicad/a1_carrier.kicad_sch
           python3 scripts/compare_kicad_netlists.py "$RUNNER_TEMP/before.xml" "$RUNNER_TEMP/after.xml"
+      - name: Export A1 schematic for visual review
+        if: steps.design.outputs.present == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/a1-review"
+          kicad-cli sch export svg -o "$RUNNER_TEMP/a1-review/" hardware/kicad/a1_carrier.kicad_sch
       - name: Electrical and design rules
         if: steps.design.outputs.present == 'true'
         shell: bash
@@ -66,11 +68,12 @@ jobs:
           while IFS= read -r -d '' board; do
             kicad-cli pcb drc --exit-code-violations "$board"
           done < <(find hardware -type f -name '*.kicad_pcb' -print0)
-      - name: Preserve migrated schematic for review
+      - name: Preserve schematic for review
         if: always() && steps.design.outputs.present == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: a1-migration-preview
+          name: a1-schematic-review
           path: |
             hardware/kicad/a1_carrier.kicad_sch
             hardware/kicad/*.erc.txt
+            ${{ runner.temp }}/a1-review/*.svg
