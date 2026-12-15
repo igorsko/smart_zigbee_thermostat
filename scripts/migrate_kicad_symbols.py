@@ -50,7 +50,9 @@ def pins(symbol):
 # Start with unambiguous two-pin passive symbols; other parts require review.
 MAPPING = {"Resistor": "Device:R", "Capacitor": "Device:C",
            "Diode": "Device:D_Schottky", "LED": "Device:LED",
-           "Switch": "Switch:SW_Push"}
+           "Switch": "Switch:SW_Push", "Jumper": "Jumper:Jumper_2_Open",
+           "I2C_4": "Connector_Generic:Conn_01x04",
+           "Dry_contact_2": "Connector_Generic:Conn_01x02"}
 
 def migrate(path, libraries):
     root = parse(path.read_text())
@@ -67,7 +69,7 @@ def migrate(path, libraries):
         if children(symbol, "extends"):
             raise ValueError("Derived symbol requires explicit review: " + new)
         before, after = pins(old_symbol), pins(symbol)
-        if set(before) != set(after) or len(before) != 2:
+        if set(before) != set(after):
             raise ValueError("Pin mismatch: " + new)
         symbol[1] = '"' + new + '"'
         for instance in children(root, "symbol"):
@@ -82,17 +84,24 @@ def migrate(path, libraries):
             def rotate(p, angle):
                 a, b = p
                 return [(a,b),(-b,a),(-a,-b),(b,-a)][angle]
-            candidates = [i for i in range(4) if all(
-                (before[n][0] * rotate(after[n], i)[0] > 0
-                 and abs(rotate(after[n], i)[1]) < 0.001)
-                for n in before)]
+            # Preserve the side of every terminal and its vertical order.
+            # Connector symbols can have a different vertical origin.
+            candidates = []
+            for i in range(4):
+                rotated = {n: rotate(after[n], i) for n in before}
+                if not all(before[n][0] * rotated[n][0] > 0 for n in before):
+                    continue
+                shifts = {round(before[n][1] - rotated[n][1], 4) for n in before}
+                if len(shifts) == 1:
+                    candidates.append((i, shifts.pop()))
             if len(candidates) != 1:
-                raise ValueError("Cannot preserve pin directions: " + new)
-            angle = candidates[0]
+                raise ValueError("Cannot preserve pin layout: " + new)
+            angle, shift = candidates[0]
+            at[2] = str(round(y - shift, 4))
             for number, p in before.items():
                 previous = (round(x+p[0], 4), round(y-p[1], 4))
                 a,b = rotate(after[number], angle)
-                replacement = (round(x+a, 4), round(y-b, 4))
+                replacement = (round(x+a, 4), round(y-b-shift, 4))
                 matches = []
                 for wire in children(root, "wire"):
                     for point in children(child(wire, "pts"), "xy"):
