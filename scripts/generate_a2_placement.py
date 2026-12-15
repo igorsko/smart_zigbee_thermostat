@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a provisional dual-relay, unrouted KiCad board, never fabrication files.
+"""Generate a provisional dual-relay, automatically routed draft KiCad board, never fabrication files.
 
 Run with KiCad's system Python (pcbnew), using a KiCad XML schematic netlist.
 Coordinates are deliberately provisional until physical DevKit verification.
@@ -126,6 +126,9 @@ def generate(netlist, output, libraries):
         pos = point(x, y)
         outline.Append(int(pos.x), int(pos.y))
     board.Add(zone)
+
+    from route_a2 import route
+    route(board, pcb, ORIGIN)
 
     text = pcb.PCB_TEXT(board)
     text.SetText("A2 DUAL RELAY - NOT FOR FABRICATION")
