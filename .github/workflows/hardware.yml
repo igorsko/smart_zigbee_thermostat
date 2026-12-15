@@ -29,16 +29,22 @@ jobs:
       - name: Install KiCad
         if: steps.design.outputs.present == 'true'
         run: |
+          sudo add-apt-repository --yes ppa:kicad/kicad-10.0-releases
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends kicad kicad-symbols kicad-footprints
           kicad-cli version
+          kicad-cli version | grep -E '^10\.0\.'
       - name: Electrical and design rules
         if: steps.design.outputs.present == 'true'
         shell: bash
         run: |
           set -euo pipefail
           while IFS= read -r -d '' schematic; do
-            kicad-cli sch erc --exit-code-violations "$schematic"
+            report="${schematic%.kicad_sch}.erc.txt"
+            rc=0
+            kicad-cli sch erc --exit-code-violations -o "$report" "$schematic" || rc=$?
+            if [ -f "$report" ]; then cat "$report"; fi
+            if [ "$rc" -ne 0 ]; then exit "$rc"; fi
           done < <(find hardware -type f -name '*.kicad_sch' -print0)
           while IFS= read -r -d '' board; do
             kicad-cli pcb drc --exit-code-violations "$board"
