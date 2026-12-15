@@ -43,6 +43,14 @@ jobs:
           cp hardware/kicad/a1_carrier.kicad_sch "$RUNNER_TEMP/a1-original.kicad_sch"
           python3 scripts/migrate_kicad_symbols.py hardware/kicad/a1_carrier.kicad_sch
           git diff --stat
+          echo 'BEGIN_MIGRATED_SCHEMATIC'
+          base64 -w 120 hardware/kicad/a1_carrier.kicad_sch
+          echo 'END_MIGRATED_SCHEMATIC'
+          sha256sum hardware/kicad/a1_carrier.kicad_sch
+          # Compare connectivity before and after the migration, independently of ERC.
+          kicad-cli sch export netlist --format kicadxml -o "$RUNNER_TEMP/before.xml" "$RUNNER_TEMP/a1-original.kicad_sch"
+          kicad-cli sch export netlist --format kicadxml -o "$RUNNER_TEMP/after.xml" hardware/kicad/a1_carrier.kicad_sch
+          python3 scripts/compare_kicad_netlists.py "$RUNNER_TEMP/before.xml" "$RUNNER_TEMP/after.xml"
       - name: Electrical and design rules
         if: steps.design.outputs.present == 'true'
         shell: bash
