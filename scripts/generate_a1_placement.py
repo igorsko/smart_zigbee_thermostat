@@ -8,9 +8,10 @@ import argparse
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-# Relative mm, rotation in degrees. Socket pin-one orientation is provisional.
+# Relative mm, rotation in degrees. Espressif DevKitC-1 v1.2 top view:
+# J3 left, J1 right, both pin 1 toward antenna. Physical fit still untested.
 PLACEMENT = {
-    "J1": (12, 6, 0), "J3": (34.86, 44.10, 180),
+    "J3": (12, 6, 0), "J1": (34.86, 6, 0),
     "JP1": (44, 13, 0), "R1": (44, 23, 0),
     "R2": (44, 27, 0), "Q1": (50, 25, 0),
     "D1": (57, 17, 0), "K1": (59, 27, 0),
@@ -76,6 +77,17 @@ def generate(netlist, output, libraries):
 
     # Top mounting holes moved down 4 mm to clear the provisional RF strip
     # and keep their reference text inside the outline.
+    # Verify both socket rows against the manufacturer's top-view pin numbering.
+    sockets = {fp.GetReference(): fp for fp in board.GetFootprints()
+               if fp.GetReference() in ("J1", "J3")}
+    for ref, x in (("J3", 12), ("J1", 34.86)):
+        pads = {pad.GetNumber(): pad.GetPosition() for pad in sockets[ref].Pads()}
+        for number in range(1, 17):
+            expected = point(x, 6 + (number - 1) * 2.54)
+            if abs(pads[str(number)].x - expected.x) > 2 or abs(pads[str(number)].y - expected.y) > 2:
+                raise ValueError(f"Incorrect socket geometry: {ref}.{number}")
+    print("Verified 32 socket pad positions against DevKitC-1 v1.2 header geometry")
+
     for index, (x, y) in enumerate(((4, 8), (76, 8), (4, 56), (76, 56)), 1):
         fp = load("MountingHole:MountingHole_3.2mm_M3")
         fp.SetReference(f"H{index}")
