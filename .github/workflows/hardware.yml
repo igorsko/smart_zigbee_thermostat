@@ -52,6 +52,9 @@ jobs:
           kicad-cli sch export netlist --format kicadxml -o "$RUNNER_TEMP/before.xml" "$baseline"
           kicad-cli sch export netlist --format kicadxml -o "$RUNNER_TEMP/after.xml" hardware/kicad/a1_carrier.kicad_sch
           python3 scripts/compare_kicad_netlists.py "$RUNNER_TEMP/before.xml" "$RUNNER_TEMP/after.xml"
+      - name: Audit A1 footprint pin and pad mapping
+        if: steps.design.outputs.present == 'true'
+        run: python3 scripts/check_a1_footprints.py
       - name: Export A1 schematic for visual review
         if: steps.design.outputs.present == 'true'
         run: |
