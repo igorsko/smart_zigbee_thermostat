@@ -146,7 +146,11 @@ def generate(netlist, output, libraries):
     plane.SetThermalReliefGap(pcb.FromMM(0.25))
     plane.SetThermalReliefSpokeWidth(pcb.FromMM(0.30))
     plane.Outline().NewOutline()
-    for x, y in ((1,4),(56,4),(56,75),(1,75)):
+    # Keep the pour away from the narrow upper header and supply-capacitor
+    # channels. Their ground connections are already implemented as tracks.
+    # Retain thermal spokes in the central and lower logic area.
+    for x, y in ((1,15),(56,15),(56,75),(38,75),(38,45),
+                 (30,45),(30,75),(1,75)):
         p = point(x,y)
         plane.Outline().Append(int(p.x),int(p.y))
     board.Add(plane)
