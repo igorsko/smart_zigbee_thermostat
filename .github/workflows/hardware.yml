@@ -34,6 +34,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends kicad kicad-symbols kicad-footprints
           kicad-cli version
           kicad-cli version | grep -E '^10\.0\.'
+          mkdir -p "$HOME/.config/kicad/10.0"
+          cp /usr/share/kicad/template/fp-lib-table "$HOME/.config/kicad/10.0/fp-lib-table"
+          cp /usr/share/kicad/template/sym-lib-table "$HOME/.config/kicad/10.0/sym-lib-table"
       - name: Electrical and design rules
         if: steps.design.outputs.present == 'true'
         shell: bash
