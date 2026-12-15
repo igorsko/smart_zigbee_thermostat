@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "SZT")(type "KiCad")(uri "${KIPRJMOD}/SZT.kicad_sym")(options "")(descr "A1 draft symbols"))
+)
