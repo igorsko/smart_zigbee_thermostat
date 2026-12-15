@@ -37,6 +37,10 @@ jobs:
           mkdir -p "$HOME/.config/kicad/10.0"
           cp /usr/share/kicad/template/fp-lib-table "$HOME/.config/kicad/10.0/fp-lib-table"
           cp /usr/share/kicad/template/sym-lib-table "$HOME/.config/kicad/10.0/sym-lib-table"
+      - name: Inspect official symbol definitions
+        if: steps.design.outputs.present == 'true'
+        run: |
+          python3 scripts/inspect_kicad_symbols.py
       - name: Verify A1 connectivity against reviewed baseline
         if: steps.design.outputs.present == 'true'
         run: |
