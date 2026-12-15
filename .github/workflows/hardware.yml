@@ -37,6 +37,12 @@ jobs:
           mkdir -p "$HOME/.config/kicad/10.0"
           cp /usr/share/kicad/template/fp-lib-table "$HOME/.config/kicad/10.0/fp-lib-table"
           cp /usr/share/kicad/template/sym-lib-table "$HOME/.config/kicad/10.0/sym-lib-table"
+      - name: Preview standard symbol migration
+        if: steps.design.outputs.present == 'true'
+        run: |
+          cp hardware/kicad/a1_carrier.kicad_sch "$RUNNER_TEMP/a1-original.kicad_sch"
+          python3 scripts/migrate_kicad_symbols.py hardware/kicad/a1_carrier.kicad_sch
+          git diff --stat
       - name: Electrical and design rules
         if: steps.design.outputs.present == 'true'
         shell: bash
@@ -52,3 +58,11 @@ jobs:
           while IFS= read -r -d '' board; do
             kicad-cli pcb drc --exit-code-violations "$board"
           done < <(find hardware -type f -name '*.kicad_pcb' -print0)
+      - name: Preserve migrated schematic for review
+        if: always() && steps.design.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: a1-migration-preview
+          path: |
+            hardware/kicad/a1_carrier.kicad_sch
+            hardware/kicad/*.erc.txt
