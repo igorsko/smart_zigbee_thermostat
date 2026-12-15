@@ -129,14 +129,34 @@ def generate(netlist, output, libraries):
     # No connections to the appliance or fabrication approval are implied.
     footprints = {fp.GetReference(): fp for fp in board.GetFootprints()}
 
-    def connect(a, b, layer, width, bends=()):
+    def connect(a, b, layer, width, bends=(), end_via=None):
         def pad(key):
             ref, number = key.split(".")
             return next(p for p in footprints[ref].Pads() if p.GetNumber() == number)
         start, end = pad(a), pad(b)
         if start.GetNetCode() <= 0 or start.GetNetCode() != end.GetNetCode():
             raise ValueError(f"Refusing cross-net connection {a} -> {b}")
-        vertices = [start.GetPosition(), *(point(*xy) for xy in bends), end.GetPosition()]
+        destination = end.GetPosition()
+        if end_via is not None:
+            if layer != pcb.B_Cu:
+                raise ValueError("End via is intended for back-to-front routing")
+            destination = point(*end_via)
+            via = pcb.PCB_VIA(board)
+            via.SetPosition(destination)
+            via.SetWidth(pcb.FromMM(0.65))
+            via.SetDrill(pcb.FromMM(0.30))
+            via.SetViaType(pcb.VIATYPE_THROUGH)
+            via.SetLayerPair(pcb.F_Cu, pcb.B_Cu)
+            via.SetNetCode(start.GetNetCode())
+            board.Add(via)
+            stub = pcb.PCB_TRACK(board)
+            stub.SetStart(destination)
+            stub.SetEnd(end.GetPosition())
+            stub.SetWidth(pcb.FromMM(width))
+            stub.SetLayer(pcb.F_Cu)
+            stub.SetNetCode(start.GetNetCode())
+            board.Add(stub)
+        vertices = [start.GetPosition(), *(point(*xy) for xy in bends), destination]
         for first, last in zip(vertices, vertices[1:]):
             if first == last:
                 continue
@@ -155,22 +175,43 @@ def generate(netlist, output, libraries):
     connect("R2.2", "Q1.2", pcb.F_Cu, 0.30)
     connect("JP1.1", "TP1.1", pcb.F_Cu, 0.40)
     connect("JP1.1", "C1.1", pcb.F_Cu, 0.40,
-            ((46.5, 13), (47.05, 13.55)))
+            ((41, 13), (41, 19), (47.05, 19)))
     connect("JP1.2", "D1.1", pcb.F_Cu, 0.40)
     connect("K1.5", "K1.6", pcb.B_Cu, 0.40)
     connect("K1.6", "J4.1", pcb.B_Cu, 0.40, ((68, 42), (70, 46)))
     connect("K1.10", "J4.2", pcb.B_Cu, 0.40,
             ((71, 27), (74, 30)))
-    connect("J1.1", "TP2.1", pcb.F_Cu, 0.30, ((38, 6),))
+    connect("J1.1", "TP2.1", pcb.F_Cu, 0.30, ((38, 4), (50, 4)))
     connect("J1.15", "J3.15", pcb.B_Cu, 0.40)
     connect("J2.2", "J3.12", pcb.B_Cu, 0.30)
-    connect("J2.2", "J3.15", pcb.B_Cu, 0.30, ((8.5, 40),))
-    connect("J1.10", "R5.2", pcb.F_Cu, 0.25,
-            ((38, 28.86), (39, 29.86), (39, 41), (41, 43)))
+    connect("J2.2", "J3.15", pcb.B_Cu, 0.30, ((9.5, 36.54), (9.5, 41.56)))
+    connect("J1.10", "R5.2", pcb.B_Cu, 0.25,
+            ((38, 28.86), (46, 36)), end_via=(46, 43))
     connect("R5.2", "SW1.1", pcb.F_Cu, 0.25)
     connect("J3.10", "R1.1", pcb.F_Cu, 0.25,
-            ((24, 28.86), (29, 23.86), (32, 23.86), (36, 19.86), (40, 19.86)))
-    print("Initial explicit routing pass generated; inspect DRC before further routing")
+            ((24, 28.86), (29, 25.05), (37, 25.05), (40, 23)))
+    # Additional local connections, separated from the dry-contact routing.
+    connect("D1.2", "Q1.3", pcb.F_Cu, 0.40, ((59, 20), (56, 23), (53, 25)))
+    connect("D1.2", "K1.9", pcb.F_Cu, 0.40, ((67, 25), (67, 29.54)))
+    connect("D1.1", "K1.2", pcb.F_Cu, 0.40, ((54, 18), (54, 27), (56, 29.54)))
+    connect("C2.1", "R5.1", pcb.F_Cu, 0.30)
+    connect("R3.1", "R4.1", pcb.F_Cu, 0.30, ((17.0875, 55), (23.0875, 55)))
+    connect("SW1.2", "D2.1", pcb.F_Cu, 0.30, ((43, 55), (52.0625, 55)))
+    connect("J3.1", "J3.12", pcb.B_Cu, 0.40, ((15, 6), (15, 33.94)))
+    # Third pass: establish additional logic paths and ground returns.
+    connect("J1.15", "SW1.2", pcb.B_Cu, 0.40, ((40, 46), (40, 53.5)))
+    connect("J1.15", "C2.2", pcb.B_Cu, 0.30, ((38, 38.42),),
+            end_via=(44.5, 34))
+    connect("J1.11", "R6.1", pcb.B_Cu, 0.25, ((38, 31.4), (52.0875, 45)),
+            end_via=(52.0875, 45.5))
+    connect("J1.5", "TP5.1", pcb.B_Cu, 0.25, ((39, 16.16), (65, 10)),
+            end_via=(65, 9.0))
+    connect("J1.6", "TP6.1", pcb.B_Cu, 0.25, ((39, 18.7), (70, 13)),
+            end_via=(70, 9.0))
+    connect("J2.3", "R3.2", pcb.F_Cu, 0.25, ((8.5, 39.08), (9.5, 46), (18.9125, 49)))
+    connect("J2.4", "R4.2", pcb.B_Cu, 0.25, ((9, 44), (24.9125, 49)),
+            end_via=(24.9125, 50.5))
+    print("Third routing pass generated; inspect DRC before further routing")
 
     text = pcb.PCB_TEXT(board)
     text.SetText("A1 ROUTING DRAFT - NOT FOR FABRICATION")
