@@ -19,7 +19,7 @@ PLACEMENT = {
     "R8": (41, 58, 0), "Q2": (53, 55, 0),
     "D3": (60, 47, 0), "K2": (62, 54, 0),
     "J4": (83, 35, 90), "J5": (83, 65, 90),
-    "C1": (52, 13, 0), "C2": (26, 49, 0),
+    "C1": (49, 13, 0), "C2": (26, 49, 0),
     "J2": (7, 34, 0),
     "R3": (7, 49, 0), "R4": (7, 55, 0),
     "R5": (17, 63, 0), "SW1": (30, 69, 0),
@@ -143,10 +143,10 @@ def generate(netlist, output, libraries):
     plane.SetNetCode(ground.GetNetCode())
     plane.SetLocalClearance(pcb.FromMM(0.35))
     plane.SetMinThickness(pcb.FromMM(0.25))
-    plane.SetThermalReliefGap(pcb.FromMM(0.35))
-    plane.SetThermalReliefSpokeWidth(pcb.FromMM(0.35))
+    plane.SetThermalReliefGap(pcb.FromMM(0.25))
+    plane.SetThermalReliefSpokeWidth(pcb.FromMM(0.30))
     plane.Outline().NewOutline()
-    for x, y in ((1,4),(55,4),(55,75),(1,75)):
+    for x, y in ((1,4),(56,4),(56,75),(1,75)):
         p = point(x,y)
         plane.Outline().Append(int(p.x),int(p.y))
     board.Add(plane)
