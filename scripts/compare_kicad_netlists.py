@@ -9,7 +9,8 @@ def connectivity(path):
     result = set()
     for net in root.findall("./nets/net"):
         nodes = frozenset((n.attrib["ref"], n.attrib["pin"])
-                          for n in net.findall("node"))
+                          for n in net.findall("node")
+                          if not n.attrib["ref"].startswith("#PWR"))
         if nodes:
             result.add(nodes)
     if not result:
