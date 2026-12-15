@@ -55,6 +55,15 @@ jobs:
       - name: Audit A1 footprint pin and pad mapping
         if: steps.design.outputs.present == 'true'
         run: python3 scripts/check_a1_footprints.py
+      - name: Audit A2 schematic footprints and export netlist
+        if: steps.design.outputs.present == 'true'
+        run: |
+          if [ -f hardware/kicad/a2_carrier.kicad_sch ]; then
+            python3 scripts/check_a1_footprints.py --schematic hardware/kicad/a2_carrier.kicad_sch
+            mkdir -p "$RUNNER_TEMP/a1-review"
+            kicad-cli sch export netlist --format kicadxml -o "$RUNNER_TEMP/a1-review/a2.xml" hardware/kicad/a2_carrier.kicad_sch
+            kicad-cli sch export svg -o "$RUNNER_TEMP/a1-review/" hardware/kicad/a2_carrier.kicad_sch
+          fi
       - name: Generate provisional A1 placement board
         if: steps.design.outputs.present == 'true'
         run: |
@@ -93,6 +102,9 @@ jobs:
           name: a1-schematic-review
           path: |
             hardware/kicad/a1_carrier.kicad_sch
+            hardware/kicad/a2_carrier.kicad_sch
+            hardware/kicad/a2_carrier.kicad_pro
+            ${{ runner.temp }}/a1-review/a2.xml
             hardware/kicad/*.erc.txt
             ${{ runner.temp }}/a1-review/placement-drc.txt
             ${{ runner.temp }}/a1-review/*.kicad_pcb
