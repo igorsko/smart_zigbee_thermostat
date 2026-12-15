@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Generate a provisional, unrouted KiCad placement board, never fabrication files.
+
+Run with KiCad's system Python (pcbnew), using a KiCad XML schematic netlist.
+Coordinates are deliberately provisional until physical DevKit verification.
+"""
+import argparse
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+# Relative mm, rotation in degrees. Socket pin-one orientation is provisional.
+PLACEMENT = {
+    "J1": (12, 12, 0), "J3": (34.86, 50.10, 180),
+    "JP1": (44, 13, 0), "R1": (44, 23, 0),
+    "R2": (44, 27, 0), "Q1": (50, 25, 0),
+    "D1": (57, 17, 0), "K1": (62, 30, 0),
+    "J4": (70, 43, 90), "C1": (42, 18, 0),
+    "C2": (42, 34, 0), "J2": (7, 45, 0),
+    "R3": (18, 54, 0), "R4": (24, 54, 0),
+    "R5": (44, 43, 0), "SW1": (43, 49, 0),
+    "R6": (53, 47, 0), "D2": (53, 52, 0),
+    "TP1": (45, 7, 0), "TP2": (50, 7, 0),
+    "TP3": (55, 7, 0), "TP4": (60, 7, 0),
+    "TP5": (65, 7, 0), "TP6": (70, 7, 0),
+}
+ORIGIN = (100, 100)
+
+
+def generate(netlist, output, libraries):
+    import pcbnew as pcb
+
+    def point(x, y):
+        return pcb.VECTOR2I(pcb.FromMM(x + ORIGIN[0]),
+                            pcb.FromMM(y + ORIGIN[1]))
+
+    root = ET.parse(netlist).getroot()
+    components = {c.attrib["ref"]: c for c in root.findall("./components/comp")
+                  if not c.attrib["ref"].startswith("#")}
+    if set(components) != set(PLACEMENT):
+        raise ValueError(f"Placement coverage mismatch: {set(components) ^ set(PLACEMENT)}")
+    board = pcb.BOARD()
+    board.SetCopperLayerCount(2)
+    board.GetDesignSettings().SetBoardThickness(pcb.FromMM(1.6))
+    net_by_pin = {}
+    for entry in root.findall("./nets/net"):
+        name = entry.attrib["name"]
+        net = pcb.NETINFO_ITEM(board, name)
+        board.Add(net)
+        for node in entry.findall("node"):
+            key = (node.attrib["ref"], node.attrib["pin"])
+            if key[0] in components:
+                if key in net_by_pin:
+                    raise ValueError(f"Duplicate net assignment: {key}")
+                net_by_pin[key] = net
+
+    def load(footprint):
+        library, name = footprint.split(":", 1)
+        fp = pcb.FootprintLoad(str(libraries / (library + ".pretty")), name)
+        if fp is None:
+            raise ValueError(f"Cannot load {footprint}")
+        fp.SetFPID(pcb.LIB_ID(library, name))
+        return fp
+
+    for ref, comp in components.items():
+        fp = load(comp.findtext("footprint"))
+        fp.SetReference(ref)
+        fp.SetValue(comp.findtext("value", ""))
+        x, y, angle = PLACEMENT[ref]
+        fp.SetOrientationDegrees(angle)
+        fp.SetPosition(point(x, y))
+        board.Add(fp)
+        for pad in fp.Pads():
+            key = (ref, pad.GetNumber())
+            if key in net_by_pin:
+                pad.SetNet(net_by_pin[key])
+
+    for index, (x, y) in enumerate(((4, 4), (76, 4), (4, 56), (76, 56)), 1):
+        fp = load("MountingHole:MountingHole_3.2mm_M3")
+        fp.SetReference(f"H{index}")
+        fp.SetPosition(point(x, y))
+        board.Add(fp)
+
+    corners = ((0, 0), (80, 0), (80, 60), (0, 60))
+    for a, b in zip(corners, corners[1:] + corners[:1]):
+        edge = pcb.PCB_SHAPE(board)
+        edge.SetShape(pcb.SHAPE_T_SEGMENT)
+        edge.SetStart(point(*a))
+        edge.SetEnd(point(*b))
+        edge.SetLayer(pcb.Edge_Cuts)
+        edge.SetWidth(pcb.FromMM(0.05))
+        board.Add(edge)
+
+    text = pcb.PCB_TEXT(board)
+    text.SetText("A1 PLACEMENT ONLY - NOT FOR FABRICATION")
+    text.SetPosition(point(40, 58))
+    text.SetLayer(pcb.F_SilkS)
+    text.SetTextSize(pcb.VECTOR2I(pcb.FromMM(0.8), pcb.FromMM(0.8)))
+    board.Add(text)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    pcb.SaveBoard(str(output), board)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("netlist", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--libraries", type=Path, default=Path("/usr/share/kicad/footprints"))
+    args = parser.parse_args()
+    generate(args.netlist, args.output, args.libraries)
+
+
+if __name__ == "__main__":
+    main()
