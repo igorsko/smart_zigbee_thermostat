@@ -98,7 +98,7 @@ def generate(netlist, output, libraries):
     layers.AddLayer(pcb.F_Cu)
     layers.AddLayer(pcb.B_Cu)
     zone.SetLayerSet(layers)
-    zone.SetDoNotAllowCopperPour(True)
+    zone.SetDoNotAllowCopperPour(True) if hasattr(zone, 'SetDoNotAllowCopperPour') else zone.SetDoNotAllowZoneFills(True)
     zone.SetDoNotAllowTracks(True)
     zone.SetDoNotAllowVias(True)
     zone.SetDoNotAllowPads(True)
