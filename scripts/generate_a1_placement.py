@@ -13,9 +13,9 @@ PLACEMENT = {
     "J1": (12, 6, 0), "J3": (34.86, 44.10, 180),
     "JP1": (44, 13, 0), "R1": (44, 23, 0),
     "R2": (44, 27, 0), "Q1": (50, 25, 0),
-    "D1": (57, 17, 0), "K1": (62, 30, 0),
-    "J4": (70, 43, 90), "C1": (42, 18, 0),
-    "C2": (42, 34, 0), "J2": (7, 46, 0),
+    "D1": (57, 17, 0), "K1": (59, 27, 0),
+    "J4": (74, 46, 90), "C1": (48, 19, 0),
+    "C2": (42, 34, 0), "J2": (7, 34, 0),
     "R3": (18, 52, 0), "R4": (24, 52, 0),
     "R5": (44, 43, 0), "SW1": (43, 49, 0),
     "R6": (53, 47, 0), "D2": (53, 52, 0),
@@ -74,7 +74,9 @@ def generate(netlist, output, libraries):
             if key in net_by_pin:
                 pad.SetNet(net_by_pin[key])
 
-    for index, (x, y) in enumerate(((4, 4), (76, 4), (4, 56), (76, 56)), 1):
+    # Top mounting holes moved down 4 mm to clear the provisional RF strip
+    # and keep their reference text inside the outline.
+    for index, (x, y) in enumerate(((4, 8), (76, 8), (4, 56), (76, 56)), 1):
         fp = load("MountingHole:MountingHole_3.2mm_M3")
         fp.SetReference(f"H{index}")
         fp.SetPosition(point(x, y))
