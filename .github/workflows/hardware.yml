@@ -69,6 +69,14 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends python3-wxgtk4.0
           /usr/bin/python3 scripts/generate_a1_placement.py "$RUNNER_TEMP/after.xml" "$RUNNER_TEMP/a1-review/a1_carrier.kicad_pcb"
+      - name: Generate A2 placement and report preliminary DRC
+        if: steps.design.outputs.present == 'true'
+        run: |
+          if [ -f "$RUNNER_TEMP/a1-review/a2.xml" ]; then
+            /usr/bin/python3 scripts/generate_a2_placement.py "$RUNNER_TEMP/a1-review/a2.xml" "$RUNNER_TEMP/a1-review/a2_carrier.kicad_pcb"
+            kicad-cli pcb drc -o "$RUNNER_TEMP/a1-review/a2-placement-drc.txt" "$RUNNER_TEMP/a1-review/a2_carrier.kicad_pcb"
+            cat "$RUNNER_TEMP/a1-review/a2-placement-drc.txt"
+          fi
       - name: Report preliminary PCB design-rule violations
         if: steps.design.outputs.present == 'true'
         run: |
@@ -107,5 +115,6 @@ jobs:
             ${{ runner.temp }}/a1-review/a2.xml
             hardware/kicad/*.erc.txt
             ${{ runner.temp }}/a1-review/placement-drc.txt
+            ${{ runner.temp }}/a1-review/a2-placement-drc.txt
             ${{ runner.temp }}/a1-review/*.kicad_pcb
             ${{ runner.temp }}/a1-review/*.svg
