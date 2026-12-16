@@ -31,7 +31,7 @@ PLACEMENT = {
 ORIGIN = (100, 100)
 
 
-def generate(netlist, output, libraries):
+def generate(netlist, output, libraries, back_cost=3, via_cost=60):
     import pcbnew as pcb
 
     def point(x, y):
@@ -132,7 +132,7 @@ def generate(netlist, output, libraries):
     for fp in board.GetFootprints():
         fp.Value().SetVisible(False)
     from route_a2 import route
-    route(board, pcb, ORIGIN)
+    route(board, pcb, ORIGIN, back_cost=back_cost, via_cost=via_cost)
 
     # A bounded ground pour, leaving both relay/contact areas and RF strip outside.
     ground = board.FindNet("GND")
@@ -149,8 +149,8 @@ def generate(netlist, output, libraries):
     # Keep the pour away from the narrow upper header and supply-capacitor
     # channels. Their ground connections are already implemented as tracks.
     # Retain thermal spokes in the central and lower logic area.
-    for x, y in ((1,15),(56,15),(56,75),(38,75),(38,45),
-                 (30,45),(30,75),(1,75)):
+    for x, y in ((1,15),(56,15),(56,75),(38,75),(38,38),
+                 (30,38),(30,75),(1,75)):
         p = point(x,y)
         plane.Outline().Append(int(p.x),int(p.y))
     board.Add(plane)
@@ -163,6 +163,18 @@ def generate(netlist, output, libraries):
     text.SetLayer(pcb.F_SilkS)
     text.SetTextSize(pcb.VECTOR2I(pcb.FromMM(0.8), pcb.FromMM(0.8)))
     board.Add(text)
+    # Report actual copper geometry for comparison, excluding zone fill.
+    vias = 0
+    lengths = {pcb.F_Cu: 0.0, pcb.B_Cu: 0.0}
+    segments = 0
+    for item in board.GetTracks():
+        if isinstance(item, pcb.PCB_VIA):
+            vias += 1
+        else:
+            lengths[item.GetLayer()] += pcb.ToMM(item.GetLength())
+            segments += 1
+    print(f"A4 metrics: via={vias}, segments={segments}, "
+          f"front_mm={lengths[pcb.F_Cu]:.2f}, back_mm={lengths[pcb.B_Cu]:.2f}")
     output.parent.mkdir(parents=True, exist_ok=True)
     pcb.SaveBoard(str(output), board)
 
@@ -172,8 +184,10 @@ def main():
     parser.add_argument("netlist", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--libraries", type=Path, default=Path("/usr/share/kicad/footprints"))
+    parser.add_argument("--back-cost", type=int, default=3)
+    parser.add_argument("--via-cost", type=int, default=60)
     args = parser.parse_args()
-    generate(args.netlist, args.output, args.libraries)
+    generate(args.netlist, args.output, args.libraries, args.back_cost, args.via_cost)
 
 
 if __name__ == "__main__":
