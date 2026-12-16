@@ -9,7 +9,7 @@ CLEAR = 0.35
 VIA = 0.65
 NX, NY = 361, 321
 
-def route(board, pcb, origin):
+def route(board, pcb, origin, back_cost=1, via_cost=18):
     occupied = [defaultdict(set), defaultdict(set)]
     layers = (pcb.F_Cu, pcb.B_Cu)
     groups = defaultdict(list)
@@ -74,8 +74,9 @@ def route(board, pcb, origin):
                     q=parent[q]; path.append(q)
                 return path[::-1]
             x,y,z=q
-            moves=[(x+1,y,z,1),(x-1,y,z,1),(x,y+1,z,1),(x,y-1,z,1)]
-            if via_ok(x,y,net): moves.append((x,y,1-z,18))
+            step_cost = back_cost if z == 1 else 1
+            moves=[(x+1,y,z,step_cost),(x-1,y,z,step_cost),(x,y+1,z,step_cost),(x,y-1,z,step_cost)]
+            if via_ok(x,y,net): moves.append((x,y,1-z,via_cost))
             for u,v,w,delta in moves:
                 if not allowed(u,v,w,net): continue
                 nxt=(u,v,w); nc=cost+delta
