@@ -5,6 +5,7 @@ Run with KiCad's system Python (pcbnew), using a KiCad XML schematic netlist.
 Coordinates are deliberately provisional until physical DevKit verification.
 """
 import argparse
+import subprocess
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -31,7 +32,7 @@ PLACEMENT = {
 ORIGIN = (100, 100)
 
 
-def generate(netlist, output, libraries, back_cost=3, via_cost=60):
+def generate(netlist, output, libraries, back_cost=3, via_cost=60, freerouting_jar=None):
     import pcbnew as pcb
 
     def point(x, y):
@@ -131,8 +132,34 @@ def generate(netlist, output, libraries, back_cost=3, via_cost=60):
     # Keep reference designators, hide long value fields on the assembly side.
     for fp in board.GetFootprints():
         fp.Value().SetVisible(False)
-    from route_a2 import route
-    route(board, pcb, ORIGIN, back_cost=back_cost, via_cost=via_cost)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    if freerouting_jar is None:
+        from route_a2 import route
+        route(board, pcb, ORIGIN, back_cost=back_cost, via_cost=via_cost)
+    else:
+        dsn = output.with_suffix(".dsn")
+        ses = output.with_suffix(".ses")
+        ses.unlink(missing_ok=True)
+        board.BuildConnectivity()
+        if not pcb.ExportSpecctraDSN(board, str(dsn)):
+            raise RuntimeError("KiCad DSN export failed")
+        before = {fp.GetReference(): (fp.GetPosition().x, fp.GetPosition().y,
+                  fp.GetOrientationDegrees()) for fp in board.GetFootprints()}
+        subprocess.run(["java", "-jar", str(freerouting_jar.resolve()),
+                        "-de", str(dsn.resolve()), "-do", str(ses.resolve()),
+                        "-mp", "30", "-mt", "2", "-da",
+                        "--gui.enabled=false", "--api_server.enabled=false",
+                        "--user_data_path=" + str((output.parent / "freerouting-data").resolve())],
+                       check=True, timeout=300)
+        if not ses.is_file() or not ses.stat().st_size:
+            raise RuntimeError("Freerouting produced no session")
+        if not pcb.ImportSpecctraSES(board, str(ses)):
+            raise RuntimeError("KiCad SES import failed")
+        after = {fp.GetReference(): (fp.GetPosition().x, fp.GetPosition().y,
+                 fp.GetOrientationDegrees()) for fp in board.GetFootprints()}
+        if before != after:
+            raise RuntimeError("Unexpected component placement change during SES import")
+        print("Freerouting session imported successfully")
 
     # A bounded ground pour, leaving both relay/contact areas and RF strip outside.
     ground = board.FindNet("GND")
@@ -186,8 +213,9 @@ def main():
     parser.add_argument("--libraries", type=Path, default=Path("/usr/share/kicad/footprints"))
     parser.add_argument("--back-cost", type=int, default=3)
     parser.add_argument("--via-cost", type=int, default=60)
+    parser.add_argument("--freerouting-jar", type=Path)
     args = parser.parse_args()
-    generate(args.netlist, args.output, args.libraries, args.back_cost, args.via_cost)
+    generate(args.netlist, args.output, args.libraries, args.back_cost, args.via_cost, args.freerouting_jar)
 
 
 if __name__ == "__main__":
