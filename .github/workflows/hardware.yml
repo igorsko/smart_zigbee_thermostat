@@ -88,6 +88,11 @@ jobs:
             kicad-cli pcb drc -o "$RUNNER_TEMP/a1-review/a3-placement-drc.txt" "$RUNNER_TEMP/a1-review/a3_carrier.kicad_pcb"
             cat "$RUNNER_TEMP/a1-review/a3-placement-drc.txt"
           fi
+      - name: Install pinned Java for Freerouting
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
       - name: Generate A4 assembly review
         if: steps.design.outputs.present == 'true'
         run: |
@@ -95,7 +100,11 @@ jobs:
             python3 scripts/check_a1_footprints.py --schematic hardware/kicad/a4_carrier.kicad_sch
             kicad-cli sch export netlist --format kicadxml -o "$RUNNER_TEMP/a1-review/a4.xml" hardware/kicad/a4_carrier.kicad_sch
             kicad-cli sch export svg -o "$RUNNER_TEMP/a1-review/" hardware/kicad/a4_carrier.kicad_sch
-            /usr/bin/python3 scripts/generate_a4_placement.py "$RUNNER_TEMP/a1-review/a4.xml" "$RUNNER_TEMP/a1-review/a4_carrier.kicad_pcb"
+            jar="$RUNNER_TEMP/freerouting-2.2.4.jar"
+            curl --fail --location --retry 3 --max-time 120 \
+              https://github.com/freerouting/freerouting/releases/download/v2.2.4/freerouting-2.2.4.jar -o "$jar"
+            sha256sum "$jar"
+            /usr/bin/python3 scripts/generate_a4_placement.py "$RUNNER_TEMP/a1-review/a4.xml" "$RUNNER_TEMP/a1-review/a4_carrier.kicad_pcb" --freerouting-jar "$jar"
             rc=0
             kicad-cli pcb drc --exit-code-violations -o "$RUNNER_TEMP/a1-review/a4-placement-drc.txt" "$RUNNER_TEMP/a1-review/a4_carrier.kicad_pcb" || rc=$?
             cat "$RUNNER_TEMP/a1-review/a4-placement-drc.txt"
@@ -142,6 +151,8 @@ jobs:
             hardware/kicad/a4_carrier.kicad_pro
             ${{ runner.temp }}/a1-review/a4.xml
             ${{ runner.temp }}/a1-review/a4-placement-drc.txt
+            ${{ runner.temp }}/a1-review/*.dsn
+            ${{ runner.temp }}/a1-review/*.ses
             ${{ runner.temp }}/a1-review/a3.xml
             ${{ runner.temp }}/a1-review/a3-placement-drc.txt
             ${{ runner.temp }}/a1-review/a2.xml
